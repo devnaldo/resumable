@@ -1,0 +1,36 @@
+{
+  "name": "@resumable/worker",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Resumable PostgreSQL-backed durable task worker.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24.23.0 <25",
+    "pnpm": ">=10.34.9 <11"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@resumable/agent": "workspace:*",
+    "@resumable/database": "workspace:*",
+    "@resumable/engine": "workspace:*",
+    "@resumable/execution": "workspace:*",
+    "@resumable/llm": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "12.2.2",
+    "@types/node": "24.19.4",
+    "kysely": "0.29.9",
+    "testcontainers": "12.2.2",
+    "typescript": "6.0.3",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}

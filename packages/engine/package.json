@@ -1,0 +1,40 @@
+{
+  "name": "@resumable/engine",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Framework-independent workflow definitions, validation, and DAG algorithms.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24.23.0 <25",
+    "pnpm": ">=10.34.9 <11"
+  },
+  "exports": {
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js"
+    },
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "fast-check": "4.11.0",
+    "typescript": "6.0.3",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}

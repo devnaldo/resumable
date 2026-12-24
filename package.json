@@ -1,0 +1,43 @@
+{
+  "name": "resumable",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Local-first durable execution and orchestration for AI workflows.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=24.23.0 <25",
+    "pnpm": ">=10.34.9 <11"
+  },
+  "scripts": {
+    "build": "corepack pnpm -r --if-present run build",
+    "pretypecheck": "corepack pnpm --filter @resumable/database build && corepack pnpm --filter @resumable/engine build && corepack pnpm --filter @resumable/llm build && corepack pnpm --filter @resumable/agent build && corepack pnpm --filter @resumable/execution build && corepack pnpm --filter @resumable/sdk build && corepack pnpm --filter @resumable/cli build && corepack pnpm --filter @resumable/examples build",
+    "typecheck": "corepack pnpm -r --if-present run typecheck",
+    "test": "corepack pnpm -r --if-present run test",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "db:migrate": "corepack pnpm --filter @resumable/database build && corepack pnpm --filter @resumable/database migrate:latest",
+    "db:migrate:status": "corepack pnpm --filter @resumable/database build && corepack pnpm --filter @resumable/database migrate:status",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "verify": "prettier --check . && eslint . && corepack pnpm run build && corepack pnpm run typecheck && corepack pnpm run test",
+    "test:selfhosted": "corepack pnpm --filter @resumable/sdk build && corepack pnpm --filter @resumable/cli build && corepack pnpm --filter @resumable/examples build && node tests/selfhosted/verify.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "globals": "17.15.0",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "@nestjs/cli>minimatch": "11.0.10"
+    }
+  }
+}

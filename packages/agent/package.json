@@ -1,0 +1,36 @@
+{
+  "name": "@resumable/agent",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Durable, checkpointed multi-step AI agent runtime and tool registry.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24.23.0 <25",
+    "pnpm": ">=10.34.9 <11"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@resumable/engine": "workspace:*",
+    "@resumable/llm": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "6.0.3",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}

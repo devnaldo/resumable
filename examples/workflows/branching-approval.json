@@ -1,0 +1,113 @@
+{
+  "schemaVersion": "1",
+  "description": "Branching research and drafting flow with review and approval convergence.",
+  "inputs": [
+    {
+      "name": "topic",
+      "type": "string"
+    },
+    {
+      "name": "audience",
+      "type": "string",
+      "required": false,
+      "default": "general"
+    },
+    {
+      "name": "maxWords",
+      "type": "number",
+      "required": false,
+      "default": 500
+    }
+  ],
+  "nodes": [
+    {
+      "id": "outline",
+      "type": "llm",
+      "inputs": {
+        "audience": "$inputs.audience",
+        "topic": "$inputs.topic"
+      },
+      "outputs": ["outline"],
+      "retry": {
+        "maxAttempts": 2,
+        "backoffSeconds": 5
+      },
+      "timeoutSeconds": 60,
+      "config": {
+        "provider": "simulated",
+        "model": "simulated-basic",
+        "prompt": "Create an outline about the requested topic.",
+        "temperature": 0.3
+      }
+    },
+    {
+      "id": "draft",
+      "type": "llm",
+      "dependencies": ["outline"],
+      "inputs": {
+        "maxWords": "$inputs.maxWords",
+        "outline": "$nodes.outline.outputs.outline"
+      },
+      "outputs": ["draft"],
+      "config": {
+        "provider": "simulated",
+        "model": "simulated-basic",
+        "prompt": "Write a draft from the outline."
+      }
+    },
+    {
+      "id": "fact_check",
+      "type": "tool",
+      "dependencies": ["outline"],
+      "inputs": {
+        "outline": "$nodes.outline.outputs.outline"
+      },
+      "outputs": ["findings"],
+      "config": {
+        "tool": "knowledge-search",
+        "parameters": {
+          "depth": "standard"
+        }
+      }
+    },
+    {
+      "id": "review",
+      "type": "agent",
+      "dependencies": ["draft", "fact_check"],
+      "inputs": {
+        "audience": "$inputs.audience",
+        "draft": "$nodes.draft.outputs.draft",
+        "findings": "$nodes.fact_check.outputs.findings"
+      },
+      "outputs": ["review"],
+      "config": {
+        "agent": "editor",
+        "instructions": "Combine the draft and findings into a reviewed article."
+      }
+    },
+    {
+      "id": "approval",
+      "type": "human_approval",
+      "dependencies": ["review"],
+      "inputs": {
+        "review": "$nodes.review.outputs.review"
+      },
+      "outputs": ["decision"],
+      "config": {
+        "instructions": "Approve or reject the reviewed article."
+      }
+    },
+    {
+      "id": "publish",
+      "type": "transform",
+      "dependencies": ["approval"],
+      "inputs": {
+        "decision": "$nodes.approval.outputs.decision"
+      },
+      "outputs": ["published"],
+      "config": {
+        "description": "Format the approved article for publication."
+      }
+    }
+  ]
+}
