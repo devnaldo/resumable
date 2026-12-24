@@ -1,0 +1,38 @@
+{
+  "name": "@resumable/examples",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Credential-free Resumable SDK examples and deterministic workflow definitions.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./definitions": {
+      "types": "./dist/definitions.d.ts",
+      "import": "./dist/definitions.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "basic": "node dist/scripts/basic.js",
+    "llm": "node dist/scripts/llm.js",
+    "agent": "node dist/scripts/agent.js",
+    "approval": "node dist/scripts/approval.js",
+    "budget": "node dist/scripts/budget.js",
+    "github-pr-risk": "node dist/scripts/github-pr-risk.js",
+    "replay": "node dist/scripts/replay.js"
+  },
+  "dependencies": {
+    "@resumable/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "6.0.3"
+  }
+}

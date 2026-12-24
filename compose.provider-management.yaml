@@ -1,0 +1,14 @@
+# Optional override for installations that enable managed provider connections.
+services:
+  api:
+    environment:
+      RESUMABLE_PROVIDER_KEYRING_FILE: /run/secrets/provider_keyring
+    secrets: [provider_keyring]
+  worker:
+    environment:
+      RESUMABLE_PROVIDER_KEYRING_FILE: /run/secrets/provider_keyring
+    secrets: [provider_keyring]
+
+secrets:
+  provider_keyring:
+    file: ${RESUMABLE_PROVIDER_KEYRING_SOURCE:?Choose a protected installation keyring file}

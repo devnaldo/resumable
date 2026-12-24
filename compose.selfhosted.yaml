@@ -1,0 +1,156 @@
+services:
+  postgres:
+    image: postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-resumable}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-resumable_local_only}
+      POSTGRES_DB: ${POSTGRES_DB:-resumable}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [internal]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: ${POSTGRES_MEMORY_LIMIT:-1g}
+    cpus: ${POSTGRES_CPUS:-1.0}
+    stop_grace_period: 30s
+
+  api:
+    image: ${RESUMABLE_API_IMAGE:-resumable-api:local}
+    build:
+      context: .
+      dockerfile: docker/node.Dockerfile
+      args:
+        APP: api
+    restart: unless-stopped
+    init: true
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 4000
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      OPERATIONAL_METRICS_INTERVAL_MS: ${OPERATIONAL_METRICS_INTERVAL_MS:-0}
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-resumable}:${POSTGRES_PASSWORD:-resumable_local_only}@postgres:5432/${POSTGRES_DB:-resumable}}
+      DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
+      DATABASE_CONNECTION_TIMEOUT_MS: ${DATABASE_CONNECTION_TIMEOUT_MS:-5000}
+      DATABASE_IDLE_TIMEOUT_MS: ${DATABASE_IDLE_TIMEOUT_MS:-30000}
+      DATABASE_READINESS_TIMEOUT_MS: ${DATABASE_READINESS_TIMEOUT_MS:-3000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      TRUST_PROXY: 'true'
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}
+      AUTH_RATE_LIMIT_MAX: ${AUTH_RATE_LIMIT_MAX:-10}
+      AUTH_LOGIN_IP_RATE_LIMIT_MAX: ${AUTH_LOGIN_IP_RATE_LIMIT_MAX:-30}
+      AUTH_REGISTRATION_RATE_LIMIT_MAX: ${AUTH_REGISTRATION_RATE_LIMIT_MAX:-30}
+      AUTH_RATE_LIMIT_WINDOW_SECONDS: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:-60}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4000/api/v1/health/ready >/dev/null || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks: [internal]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: ${API_MEMORY_LIMIT:-512m}
+    cpus: ${API_CPUS:-1.0}
+    stop_grace_period: 10s
+
+  worker:
+    image: ${RESUMABLE_WORKER_IMAGE:-resumable-worker:local}
+    build:
+      context: .
+      dockerfile: docker/node.Dockerfile
+      args:
+        APP: worker
+    restart: unless-stopped
+    init: true
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      OPERATIONAL_METRICS_INTERVAL_MS: ${OPERATIONAL_METRICS_INTERVAL_MS:-0}
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-resumable}:${POSTGRES_PASSWORD:-resumable_local_only}@postgres:5432/${POSTGRES_DB:-resumable}}
+      DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
+      WORKER_ID: ${WORKER_ID:-resumable-worker}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
+      WORKER_LEASE_MS: ${WORKER_LEASE_MS:-30000}
+      WORKER_POLL_INTERVAL_MS: ${WORKER_POLL_INTERVAL_MS:-500}
+      WORKER_POLL_MAX_INTERVAL_MS: ${WORKER_POLL_MAX_INTERVAL_MS:-5000}
+      WORKER_RECOVERY_INTERVAL_MS: ${WORKER_RECOVERY_INTERVAL_MS:-5000}
+      WORKER_SHUTDOWN_DEADLINE_MS: ${WORKER_SHUTDOWN_DEADLINE_MS:-15000}
+      GITHUB_DEMO_FIXTURE: ${GITHUB_DEMO_FIXTURE:-true}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_TOKEN_REPOSITORIES: ${GITHUB_TOKEN_REPOSITORIES:-}
+      GITHUB_API_BASE_URL: ${GITHUB_API_BASE_URL:-https://api.github.com}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      OPENAI_MAX_TOKENS_FIELD: ${OPENAI_MAX_TOKENS_FIELD:-max_completion_tokens}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      LLM_CREDENTIAL_WORKSPACE_IDS: ${LLM_CREDENTIAL_WORKSPACE_IDS:-}
+      GEMINI_BASE_URL: ${GEMINI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta}
+      LLM_REQUEST_TIMEOUT_MS: ${LLM_REQUEST_TIMEOUT_MS:-60000}
+      LLM_MAX_REQUEST_BYTES: ${LLM_MAX_REQUEST_BYTES:-120000}
+      LLM_MAX_RESPONSE_BYTES: ${LLM_MAX_RESPONSE_BYTES:-120000}
+      LLM_MAX_OUTPUT_TOKENS: ${LLM_MAX_OUTPUT_TOKENS:-200000}
+      GITHUB_MAX_FILES: ${GITHUB_MAX_FILES:-300}
+      GITHUB_MAX_DIFF_BYTES: ${GITHUB_MAX_DIFF_BYTES:-200000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [internal]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: ${WORKER_MEMORY_LIMIT:-768m}
+    cpus: ${WORKER_CPUS:-1.0}
+    stop_grace_period: 20s
+
+  migrate:
+    profiles: ['tools']
+    image: ${RESUMABLE_API_IMAGE:-resumable-api:local}
+    build:
+      context: .
+      dockerfile: docker/node.Dockerfile
+      args:
+        APP: api
+    command: ['node', 'node_modules/@resumable/database/dist/cli.js', 'latest']
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-resumable}:${POSTGRES_PASSWORD:-resumable_local_only}@postgres:5432/${POSTGRES_DB:-resumable}}
+      DATABASE_CONNECTION_TIMEOUT_MS: ${DATABASE_CONNECTION_TIMEOUT_MS:-5000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [internal]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: ${MIGRATE_MEMORY_LIMIT:-256m}
+    cpus: ${MIGRATE_CPUS:-0.5}
+
+  web:
+    image: ${RESUMABLE_WEB_IMAGE:-resumable-web:local}
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${RESUMABLE_PORT:-8080}:8080'
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [internal]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: ${WEB_MEMORY_LIMIT:-128m}
+    cpus: ${WEB_CPUS:-0.5}
+    stop_grace_period: 10s
+
+networks:
+  internal:
+    driver: bridge
+
+volumes:
+  postgres_data:
