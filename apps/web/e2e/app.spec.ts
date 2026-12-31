@@ -185,3 +185,18 @@ test('creates a one-time API key secret', async ({ page }) => {
   ]);
   expect(revoked.status()).toBe(204);
 });
+
+test('runs the text tool without a model and records pure safety', async ({ page }) => {
+  await registerViaApi(page);
+  const workspaceId = await createWorkspaceViaApi(page, 'Tool demo');
+  await page.goto('/w/' + workspaceId + '/overview');
+  await page.getByRole('link', { name: /Explore scenarios/ }).click();
+  const card = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Text statistics' }) })
+    .last();
+  await card.getByRole('button', { name: 'Create run' }).click();
+  await card.getByRole('link', { name: 'Open run' }).click();
+  await expect(page.locator('[data-status="succeeded"]').first()).toBeVisible({ timeout: 20000 });
+  await expect(page.getByText('pure', { exact: true }).first()).toBeVisible();
+});

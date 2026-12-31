@@ -16,6 +16,18 @@ export function OverviewPage() {
         title="Execution overview"
         description="Durable workflows, live runs, approvals, and recorded evidence for this workspace."
       />
+      <section className="stage mb-5 flex flex-wrap items-center justify-between gap-5 p-6">
+        <div>
+          <p className="mono accent mb-2 text-xs tracking-widest">GUIDED DEMO</p>
+          <h2 className="display text-3xl">What happens if a step fails?</h2>
+          <p className="muted mt-2 text-sm">
+            Try a retry, an approval or a lost response. No provider key required.
+          </p>
+        </div>
+        <Link className="btn btn-primary" to={`/w/${workspaceId}/playground`}>
+          Explore scenarios →
+        </Link>
+      </section>
       <ErrorBanner error={workflows.error ?? runs.error ?? approvals.error} />
       <div className="grid gap-4 md:grid-cols-3">
         <Link to={`/w/${workspaceId}/workflows`} className="panel p-5 hover:border-[var(--accent)]">
@@ -26,12 +38,12 @@ export function OverviewPage() {
         <Link to={`/w/${workspaceId}/runs`} className="panel p-5 hover:border-[var(--accent)]">
           <div className="muted text-[10px] uppercase tracking-wider">Recent runs</div>
           <div className="mono mt-2 text-3xl">{runs.data?.length ?? '—'}</div>
-          <div className="muted mt-2 text-sm">Durable execution records</div>
+          <div className="muted mt-2 text-sm">Latest 8 executions</div>
         </Link>
         <Link to={`/w/${workspaceId}/approvals`} className="panel p-5 hover:border-[var(--accent)]">
           <div className="muted text-[10px] uppercase tracking-wider">Pending approvals</div>
           <div className="mono mt-2 text-3xl">{approvals.data?.length ?? '—'}</div>
-          <div className="muted mt-2 text-sm">Human decisions awaiting review</div>
+          <div className="muted mt-2 text-sm">Up to 8 awaiting review</div>
         </Link>
       </div>
       <div className="mt-5 grid gap-5 lg:grid-cols-2">

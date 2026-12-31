@@ -37,17 +37,34 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-6">
+    <main className="flex min-h-screen items-center justify-center gap-8 p-5">
+      <section className="stage hidden w-full max-w-lg p-10 lg:block">
+        <p className="mono accent text-xs tracking-widest">01 / RECOVERY</p>
+        <h2 className="display my-7 text-5xl">
+          Pick up where
+          <br />
+          the worker stopped.
+        </h2>
+        <p className="muted mb-9 max-w-sm">
+          Save each completed step. If a worker disappears, resume safe work and flag uncertain
+          actions for review.
+        </p>
+        <div className="panel p-5 mono" aria-label="Example run">
+          <div className="trace accent">01 &nbsp; Validate order · saved</div>
+          <div className="trace muted">02 &nbsp; Send invoice · response lost</div>
+          <div className="trace text-[var(--amber)]">03 &nbsp; Verify delivery before retry</div>
+        </div>
+      </section>
       <div className="panel w-full max-w-md p-6">
         <div className="mb-6">
-          <div className="text-lg font-semibold tracking-tight">Resumable</div>
+          <div className="brand">Resumable</div>
           <div className="faint mono mt-1 text-xs">durable execution for AI workflows</div>
         </div>
         <h1 className="text-xl font-semibold">{mode === 'login' ? 'Sign in' : 'Create account'}</h1>
         <p className="muted mt-1 text-sm">
           {mode === 'login'
-            ? 'Use your local Resumable account. Sessions use secure HTTP-only cookies.'
-            : 'Create a local account. No hosted credentials are stored.'}
+            ? 'Continue to your workflows and recent runs.'
+            : 'Use at least 12 characters for your password.'}
         </p>
         <form className="mt-5 flex flex-col gap-3" onSubmit={(event) => void submit(event)}>
           <ErrorBanner error={error} />

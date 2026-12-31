@@ -254,7 +254,99 @@ const sideEffectTool: AgentTool = {
   },
 };
 
+type ReadTool = Omit<AgentTool, 'execute'> & {
+  execute(args: JsonObject, context: Pick<AgentToolContext, 'signal'>): Promise<AgentToolResult>;
+};
+export const textStats: ReadTool = {
+  name: 'text_stats',
+  description: 'Count whitespace-separated words and Unicode code points.',
+  effectSafety: 'pure',
+  parameters: {
+    type: 'object',
+    properties: { text: { type: 'string' } },
+    required: ['text'],
+    additionalProperties: false,
+  },
+  async execute(args) {
+    const text = args['text'];
+    if (typeof text !== 'string' || text.length > 32000)
+      return failure('INVALID_TEXT', 'Supply up to 32000 UTF-16 units.');
+    return {
+      kind: 'success',
+      result: { words: text.match(/\S+/gu)?.length ?? 0, characters: Array.from(text).length },
+    };
+  },
+};
+
+// A fixed HTTP adapter keeps model-controlled URLs, credentials and redirects out of the worker.
+export const httpGet: ReadTool = {
+  name: 'http_get',
+  description:
+    'GET public GitHub repository statistics. Supply repository as owner/name. The name is sent to GitHub.',
+  effectSafety: 'idempotent',
+  parameters: {
+    type: 'object',
+    properties: { repository: { type: 'string' } },
+    required: ['repository'],
+    additionalProperties: false,
+  },
+  async execute(args, ctx) {
+    const repo = args['repository'];
+    if (
+      typeof repo !== 'string' ||
+      !/^[a-zA-Z0-9-]{1,39}\/[a-zA-Z0-9_.-]{1,100}$/.test(repo) ||
+      /\/\.{1,2}$/.test(repo)
+    )
+      return failure('INVALID_REPOSITORY', 'Expected owner/name.');
+    const timeout = AbortSignal.timeout(5000);
+    try {
+      const response = await fetch('https://api.github.com/repos/' + repo, {
+        redirect: 'error',
+        signal: ctx.signal ? AbortSignal.any([ctx.signal, timeout]) : timeout,
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Resumable' },
+      });
+      if (!response.ok || !response.body) {
+        await response.body?.cancel();
+        return failure('HTTP_STATUS', 'GitHub returned ' + response.status, response.status >= 500);
+      }
+      const reader = response.body.getReader();
+      let body = '',
+        size = 0;
+      const decoder = new TextDecoder();
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          size += value.byteLength;
+          if (size > 65536) return failure('HTTP_LIMIT', 'GitHub response exceeded 64 KiB.');
+          body += decoder.decode(value, { stream: true });
+        }
+      } finally {
+        await reader.cancel();
+      }
+      const data = JSON.parse(body + decoder.decode()) as Record<string, unknown>;
+      const stars = data['stargazers_count'],
+        forks = data['forks_count'];
+      if (
+        typeof stars !== 'number' ||
+        typeof forks !== 'number' ||
+        !Number.isSafeInteger(stars) ||
+        !Number.isSafeInteger(forks)
+      )
+        return failure('HTTP_FORMAT', 'Invalid repository statistics.');
+      return { kind: 'success', result: { repository: repo, stars, forks } };
+    } catch (error) {
+      return failure(
+        'HTTP_READ',
+        'Could not read GitHub statistics.',
+        !ctx.signal?.aborted && !(error instanceof SyntaxError),
+      );
+    }
+  },
+};
 export const defaultAgentTools: readonly AgentTool[] = [
+  httpGet,
+  textStats,
   calculatorTool,
   transformTool,
   lookupTool,

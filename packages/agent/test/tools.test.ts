@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   AgentToolRegistry,
   defaultAgentTools,
@@ -115,8 +115,10 @@ describe('agent tool registry and validation', () => {
     const registry = new AgentToolRegistry();
     expect(registry.names()).toEqual([
       'calculator',
+      'http_get',
       'mock_lookup',
       'simulated_side_effect',
+      'text_stats',
       'transform_data',
     ]);
     expect(registry.allowlist(['calculator'])).toEqual({ tools: [tool('calculator')] });
@@ -156,4 +158,37 @@ describe('agent tool registry and validation', () => {
     expect(validateToolOutput(schema, { value: 4, extra: true }, 1_000)).toMatch(/does not match/i);
     expect(validateToolOutput(schema, { value: 4 }, 4)).toMatch(/size limit/i);
   });
+});
+
+it('counts words and Unicode characters', async () => {
+  expect(await run('text_stats', { text: 'hello 🌊' })).toEqual({
+    kind: 'success',
+    result: { words: 2, characters: 7 },
+  });
+});
+it('limits HTTP reads to public repository metadata', async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ stargazers_count: 2, forks_count: 1, extra: 'ignore' }))
+    .mockResolvedValueOnce(new Response('x'.repeat(65537)))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }));
+  vi.stubGlobal('fetch', request);
+  try {
+    for (const repository of ['https://example.com', 'a/..', 'a/b?token=x'])
+      expect(await run('http_get', { repository })).toMatchObject({ code: 'INVALID_REPOSITORY' });
+    expect(request).not.toHaveBeenCalled();
+    const args = { repository: 'devnaldo/resumable' };
+    expect(await run('http_get', args)).toEqual({
+      kind: 'success',
+      result: { ...args, stars: 2, forks: 1 },
+    });
+    expect(request).toHaveBeenCalledWith(
+      'https://api.github.com/repos/devnaldo/resumable',
+      expect.objectContaining({ redirect: 'error' }),
+    );
+    expect(await run('http_get', args)).toMatchObject({ code: 'HTTP_LIMIT' });
+    expect(await run('http_get', args)).toMatchObject({ retryable: true });
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

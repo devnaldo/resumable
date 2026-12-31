@@ -1,3 +1,4 @@
+import { useSubmissionKey } from '../hooks/useSubmissionKey';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api, checkRunConnections } from '../api/client';
@@ -82,6 +83,7 @@ export function WorkflowDetailPage() {
     }
   };
 
+  const keyFor = useSubmissionKey();
   const startRun = async () => {
     setRunError(undefined);
     let input: unknown;
@@ -94,13 +96,13 @@ export function WorkflowDetailPage() {
     const budget: { tokenLimit?: number; costLimitMicros?: number } = {};
     if (tokenLimit.trim()) budget.tokenLimit = Number(tokenLimit);
     if (costLimit.trim()) budget.costLimitMicros = Number(costLimit);
-    if (Object.values(budget).some((value) => !Number.isFinite(value) || value < 0)) {
+    if (Object.values(budget).some((value) => !Number.isSafeInteger(value) || value < 0)) {
       setRunError(new Error('Budget values must be non-negative integers.'));
       return;
     }
     setRunBusy(true);
     try {
-      if (!versionDetail.data)
+      if (selectedVersion === undefined || !versionDetail.data)
         throw new Error('Wait for the selected version to load before starting a run.');
       await checkRunConnections(workspaceId, versionDetail.data.definition);
       const result = await api.startRun(
@@ -108,9 +110,10 @@ export function WorkflowDetailPage() {
         workflowId,
         input,
         Object.keys(budget).length > 0 ? budget : undefined,
-        selectedVersion === undefined
-          ? undefined
-          : { version: selectedVersion, idempotencyKey: crypto.randomUUID() },
+        {
+          version: selectedVersion,
+          idempotencyKey: keyFor(workspaceId, workflowId, selectedVersion, input, budget),
+        },
       );
       navigate(`/w/${workspaceId}/runs/${result.run.id}`);
     } catch (reason) {

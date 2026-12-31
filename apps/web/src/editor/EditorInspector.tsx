@@ -13,7 +13,14 @@ const providers = [
   ['openai', 'OpenAI-compatible (worker configuration)'],
   ['gemini', 'Gemini (worker configuration)'],
 ] as const;
-const agentTools = ['calculator', 'transform_data', 'mock_lookup', 'simulated_side_effect'];
+const agentTools = [
+  'calculator',
+  'text_stats',
+  'http_get',
+  'transform_data',
+  'mock_lookup',
+  'simulated_side_effect',
+];
 
 function Field({ label, children }: { label: string; children: ReactElement<{ id?: string }> }) {
   const id = useId();
@@ -565,6 +572,11 @@ export function EditorInspector({
                         }
                       />{' '}
                       {name}
+                      {name === 'http_get'
+                        ? ' · GitHub stars and forks (sends owner/name to GitHub)'
+                        : name === 'text_stats'
+                          ? ' · Words and characters'
+                          : ''}
                       {name === 'mock_lookup' || name === 'simulated_side_effect'
                         ? ' (fixture)'
                         : ''}
@@ -623,15 +635,42 @@ export function EditorInspector({
             <select
               className="input"
               value={tool}
-              onChange={(event) => changeConfig('tool', event.target.value || undefined)}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (!value) return changeConfig('tool', undefined);
+                update({
+                  ...node,
+                  config: { tool: value },
+                  outputs:
+                    value === 'github_stats_v1'
+                      ? ['stars', 'forks']
+                      : value === 'text_stats_v1'
+                        ? ['words', 'characters']
+                        : ['pullRequest'],
+                });
+              }}
             >
               <option value="">Select a tool</option>
               <option value="github_pr_fetch">GitHub pull request (read only)</option>
-              {tool && tool !== 'github_pr_fetch' && (
+              <option value="github_stats_v1">HTTP GET · GitHub statistics</option>
+              <option value="text_stats_v1">Text statistics</option>
+              {tool && !['github_pr_fetch', 'github_stats_v1', 'text_stats_v1'].includes(tool) && (
                 <option value={tool}>{tool} (imported; simulated fallback)</option>
               )}
             </select>
           </Field>
+          {tool === 'github_stats_v1' && (
+            <p className="muted text-sm">
+              Map repository to a public owner/name. This sends the name to GitHub. Returns stars,
+              forks and repository. No token needed.
+            </p>
+          )}
+          {tool === 'text_stats_v1' && (
+            <p className="muted text-sm">
+              Map text to a string. Returns words and characters. Counts Unicode code points,
+              including spaces.
+            </p>
+          )}
           {tool === 'github_pr_fetch' && (
             <>
               <label>

@@ -50,8 +50,8 @@ export function Layout() {
         style={{ borderColor: 'var(--border)' }}
       >
         <div className="mb-6">
-          <div className="text-base font-semibold tracking-tight">Resumable</div>
-          <div className="faint mono mt-1 text-[11px]">durable execution</div>
+          <div className="brand">Resumable</div>
+          <div className="faint mono mt-1 text-[11px]">Workflow studio</div>
         </div>
         <div className="panel-2 mb-5 p-3">
           <div className="muted text-[10px] uppercase tracking-wider">Workspace</div>
@@ -65,6 +65,9 @@ export function Layout() {
               to={`/w/${workspace.id}/${slug}`}
               className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
             >
+              <span aria-hidden="true" className="mono faint text-xs">
+                {String(NAV.findIndex((item) => item[1] === slug) + 1).padStart(2, '0')}
+              </span>
               {label}
             </NavLink>
           ))}

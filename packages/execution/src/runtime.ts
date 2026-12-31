@@ -121,7 +121,7 @@ export class TaskRunner {
       };
     }
 
-    const effectSafety = executor.effectSafety;
+    const effectSafety = executor.effectSafetyFor?.(claim.node) ?? executor.effectSafety;
     let leaseRequestStartedAt = performance.now();
     if (
       !(await this.store.recordEffectSafety(claim, effectSafety, executor.requiresModelJournal))

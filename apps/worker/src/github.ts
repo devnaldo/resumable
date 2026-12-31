@@ -1,3 +1,4 @@
+import { httpGet, textStats, isJsonObject } from '@resumable/agent';
 import type {
   JsonValue,
   NodeExecutionContext,
@@ -489,6 +490,13 @@ export class GithubPrFetcher {
 export class GithubPrToolExecutor implements NodeExecutor {
   readonly type = 'tool' as const;
   readonly effectSafety = 'pure' as const;
+  effectSafetyFor(node: NormalizedWorkflowNode) {
+    if (node.type !== 'tool') return 'unknown';
+    if (node.config.tool === 'github_pr_fetch')
+      return node.config.parameters['fixture'] === true ? 'pure' : 'idempotent';
+    if (node.config.tool === 'github_stats_v1') return httpGet.effectSafety;
+    return this.effectSafety;
+  }
   readonly #fallback = builtinExecutors.find((executor) => executor.type === 'tool');
   readonly #fetcher: GithubPrFetcher;
 
@@ -501,6 +509,26 @@ export class GithubPrToolExecutor implements NodeExecutor {
     inputs: Record<string, JsonValue>,
     context: NodeExecutionContext,
   ): Promise<NodeExecutionResult> {
+    if (
+      node.type === 'tool' &&
+      (node.config.tool === 'github_stats_v1' || node.config.tool === 'text_stats_v1')
+    ) {
+      const tool = node.config.tool === 'github_stats_v1' ? httpGet : textStats;
+      const result = await tool.execute(inputs, context);
+      if (result.kind !== 'success') return result;
+      const data = result.result;
+      if (!isJsonObject(data) || node.outputs.some((key) => !Object.hasOwn(data, key)))
+        return {
+          kind: 'failure',
+          retryable: false,
+          code: 'INVALID_TOOL_OUTPUT',
+          message: 'Select outputs provided by this tool.',
+        };
+      return {
+        kind: 'success',
+        outputs: Object.fromEntries(node.outputs.map((key) => [key, data[key] ?? null])),
+      };
+    }
     if (node.type !== 'tool' || node.config.tool !== 'github_pr_fetch') {
       if (!this.#fallback)
         return {

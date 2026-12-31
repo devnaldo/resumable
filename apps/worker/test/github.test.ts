@@ -289,6 +289,24 @@ describe('GitHub PR fetcher', () => {
       expect(result.outputs['pullRequest']).toBeDefined();
       expect(result.outputs['files']).toBeDefined();
     }
+    const stats = {
+      ...node,
+      outputs: ['words'],
+      config: { tool: 'text_stats_v1', parameters: {} },
+    } as NormalizedWorkflowNode;
+    expect(executor.effectSafetyFor(stats)).toBe('pure');
+    expect(await executor.execute(stats, { text: 'two words' }, { attemptNumber: 1 })).toEqual({
+      kind: 'success',
+      outputs: { words: 2 },
+    });
+    const live = {
+      ...stats,
+      config: { tool: 'github_stats_v1', parameters: {} },
+    } as NormalizedWorkflowNode;
+    expect(executor.effectSafetyFor(live)).toBe('idempotent');
+    expect(
+      await executor.execute(live, { repository: 'invalid' }, { attemptNumber: 1 }),
+    ).toMatchObject({ kind: 'failure', code: 'INVALID_REPOSITORY' });
     const fallbackNode = {
       ...node,
       config: { tool: '__simulate__', parameters: {} },

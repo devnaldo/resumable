@@ -1,3 +1,4 @@
+import { useSubmissionKey } from '../hooks/useSubmissionKey';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { validateRunInput, validateWorkflowDefinition } from '@resumable/engine/browser';
 import { api, checkRunConnections } from '../api/client';
@@ -43,7 +44,7 @@ function VersionForm({
   const [json, setJson] = useState<string | null>(null);
   const [error, setError] = useState<Error>();
   const [busy, setBusy] = useState(false);
-  const submission = useRef<{ fingerprint: string; key: string } | undefined>(undefined);
+  const keyFor = useSubmissionKey();
   const inFlight = useRef(false);
   const active = useRef(true);
   useEffect(() => {
@@ -126,16 +127,12 @@ function VersionForm({
           throw new Error(`${label} must be a non-negative integer.`);
         budget[key] = number;
       }
-      const fingerprint = JSON.stringify([input, budget]);
-      if (submission.current?.fingerprint !== fingerprint) {
-        submission.current = { fingerprint, key: crypto.randomUUID() };
-      }
       inFlight.current = true;
       setBusy(true);
       await checkRunConnections(workspaceId, definition);
       const result = await api.startRun(workspaceId, workflowId, input, budget, {
         version,
-        idempotencyKey: submission.current.key,
+        idempotencyKey: keyFor(workspaceId, workflowId, version, input, budget),
       });
       if (active.current) onRun(result.run.id);
     } catch (cause) {

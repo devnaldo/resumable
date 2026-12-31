@@ -193,6 +193,7 @@ export interface NodeExecutionContext {
 export type EffectSafety = 'pure' | 'idempotent' | 'non_idempotent' | 'unknown';
 
 export interface NodeExecutor {
+  effectSafetyFor?(node: NormalizedWorkflowNode): EffectSafety;
   readonly type: NormalizedWorkflowNode['type'];
   readonly effectSafety: EffectSafety;
   /** A standalone model effect must be journaled before provider dispatch. */

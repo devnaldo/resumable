@@ -196,28 +196,15 @@ describe('workflow runs and execution API', () => {
       LINEAR,
     );
 
-    const first = await startRun(
-      testApplication.baseUrl,
-      session,
-      workspaceId,
-      workflow.workflowId,
-      {
+    const submit = () =>
+      startRun(testApplication.baseUrl, session, workspaceId, workflow.workflowId, {
         version: 1,
         input: {},
         idempotencyKey: 'http-idempotency-1',
-      },
-    );
-    const second = await startRun(
-      testApplication.baseUrl,
-      session,
-      workspaceId,
-      workflow.workflowId,
-      {
-        version: 1,
-        input: {},
-        idempotencyKey: 'http-idempotency-1',
-      },
-    );
+      });
+    const responses = await Promise.all([submit(), submit()]);
+    const first = responses.find((response) => response.status === 201)!;
+    const second = responses.find((response) => response.status === 200)!;
     const firstBody = (await first.json()) as { run: { id: string } };
     const secondBody = (await second.json()) as { run: { id: string }; created: boolean };
     expect(first.status).toBe(201);

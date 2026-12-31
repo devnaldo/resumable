@@ -1,3 +1,4 @@
+import { useSubmissionKey } from '../hooks/useSubmissionKey';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import {
@@ -51,6 +52,7 @@ function ResolutionPanel({
   >('terminate');
   const [taskId, setTaskId] = useState('');
   const [outcome, setOutcome] = useState<'succeeded' | 'failed'>('succeeded');
+  const keyFor = useSubmissionKey();
   const [outputs, setOutputs] = useState('{}');
   const [reason, setReason] = useState('');
   const [evidence, setEvidence] = useState('{}');
@@ -66,7 +68,7 @@ function ResolutionPanel({
     }
     setBusy(true);
     try {
-      await api.resolveRun(workspaceId, runId, {
+      const payload = {
         action,
         ...(action === 'attest_task_outcome' ? { taskId, outcome } : {}),
         ...(action === 'attest_task_outcome' && outcome === 'succeeded'
@@ -74,7 +76,10 @@ function ResolutionPanel({
           : {}),
         reason: reason.trim(),
         ...(evidence.trim() ? { evidence: JSON.parse(evidence) } : {}),
-        idempotencyKey: crypto.randomUUID(),
+      };
+      await api.resolveRun(workspaceId, runId, {
+        ...payload,
+        idempotencyKey: keyFor(workspaceId, runId, payload),
       });
       onResolved();
     } catch (value) {
